@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+
+{% block title %}Профиль и настройки — Форум{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center g-4">
+    <!-- Информация о пользователе и смена email -->
+    <div class="col-md-6 col-lg-5 d-flex flex-column gap-4">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="h5 mb-3">Данные учетной записи</h2>
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 text-muted">Логин</dt>
+                    <dd class="col-sm-8 fw-semibold">{{ current_user.username }}</dd>
+
+                    <dt class="col-sm-4 text-muted">Email</dt>
+                    <dd class="col-sm-8">{{ current_user.email }}</dd>
+
+                    <dt class="col-sm-4 text-muted">Роль</dt>
+                    <dd class="col-sm-8">
+                        {% if current_user.role == 'admin' %}
+                            <span class="badge bg-danger">Администратор</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Пользователь</span>
+                        {% endif %}
+                    </dd>
+
+                    <dt class="col-sm-4 text-muted">Регистрация</dt>
+                    <dd class="col-sm-8 mb-0">{{ current_user.created_at.strftime('%d.%m.%Y %H:%M') }} UTC</dd>
+                </dl>
+            </div>
+        </div>
+
+        <!-- Форма смены email -->
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="h5 mb-3">Смена email</h2>
+
+                <form method="post" action="{{ url_for('auth.profile') }}">
+                    <input type="hidden" name="action" value="change_email">
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Новый email</label>
+                        <input
+                            type="email"
+                            class="form-control"
+                            id="email"
+                            name="email"
+                            value="{{ email_input if email_input is defined else current_user.email }}"
+                            autocomplete="email"
+                            required
+                        >
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="email_password" class="form-label">Текущий пароль</label>
+                        <input
+                            type="password"
+                            class="form-control"
+                            id="email_password"
+                            name="email_password"
+                            autocomplete="current-password"
+                            required
+                        >
+                        <div class="form-text">Для подтверждения изменения почты введите пароль от аккаунта.</div>
+                    </div>
+
+                    <button type="submit" class="btn btn-outline-primary w-100">Обновить email</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Форма смены пароля -->
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="h5 mb-3">Смена пароля</h2>
+
+                <form method="post" action="{{ url_for('auth.profile') }}">
+                    <input type="hidden" name="action" value="change_password">
+
+                    <div class="mb-3">
+                        <label for="old_password" class="form-label">Текущий пароль</label>
+                        <input
+                            type="password"
+                            class="form-control"
+                            id="old_password"
+                            name="old_password"
+                            autocomplete="current-password"
+                            required
+                        >
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="new_password" class="form-label">Новый пароль</label>
+                        <input
+                            type="password"
+                            class="form-control"
+                            id="new_password"
+                            name="new_password"
+                            minlength="8"
+                            autocomplete="new-password"
+                            required
+                        >
+                        <div class="form-text">Не менее 8 символов.</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="new_password_confirm" class="form-label">Подтверждение нового пароля</label>
+                        <input
+                            type="password"
+                            class="form-control"
+                            id="new_password_confirm"
+                            name="new_password_confirm"
+                            minlength="8"
+                            autocomplete="new-password"
+                            required
+                        >
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Обновить пароль</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

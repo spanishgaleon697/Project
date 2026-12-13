@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+
+{% block title %}Модераторы темы «{{ topic.title }}» — Форум{% endblock %}
+
+{% block content %}
+<div class="mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <a href="{{ url_for('topics.topic_detail', topic_id=topic.id) }}" class="btn btn-outline-secondary btn-sm">
+        &larr; Вернуться в тему
+    </a>
+    <a href="{{ url_for('main.index') }}" class="btn btn-light border btn-sm">
+        К списку всех тем
+    </a>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h1 class="h4 mb-1">Модераторы темы</h1>
+        <p class="text-muted mb-0">
+            Тема: <strong>{{ topic.title }}</strong>
+            &bull; Автор: {{ topic.author.username if topic.author else 'Удаленный пользователь' }}
+        </p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Назначение нового модератора -->
+    <div class="col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="h5 mb-3">Назначить модератора</h2>
+
+                {% if candidates %}
+                    <form method="post" action="{{ url_for('topics.add_topic_moderator', topic_id=topic.id) }}">
+                        <div class="mb-3">
+                            <label for="user_id" class="form-label">Пользователь</label>
+                            <select class="form-select" id="user_id" name="user_id" required>
+                                <option value="" selected disabled>Выберите пользователя...</option>
+                                {% for user in candidates %}
+                                    <option value="{{ user.id }}">
+                                        {{ user.username }} ({{ user.email }}){% if user.role == 'admin' %} [Admin]{% endif %}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                            <div class="form-text">
+                                Глобальные администраторы и автор темы уже обладают правами модерации по умолчанию.
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100">Назначить модератором</button>
+                    </form>
+                {% else %}
+                    <div class="alert alert-light border mb-0 small">
+                        Нет доступных пользователей для назначения модератором этой темы.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Список назначенных модераторов темы -->
+    <div class="col-lg-7">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="h5 mb-3">Назначенные модераторы ({{ moderators|length }})</h2>
+
+                {% if moderators %}
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Пользователь</th>
+                                    <th>Назначил</th>
+                                    <th>Дата</th>
+                                    <th class="text-end">Действие</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for tm in moderators %}
+                                    <tr>
+                                        <td>
+                                            <div class="fw-semibold">
+                                                {{ tm.user.username if tm.user else 'Удаленный пользователь' }}
+                                                {% if tm.user and tm.user.role == 'admin' %}
+                                                    <span class="badge bg-danger ms-1">Admin</span>
+                                                {% endif %}
+                                            </div>
+                                            {% if tm.user %}
+                                                <div class="small text-muted">{{ tm.user.email }}</div>
+                                            {% endif %}
+                                        </td>
+                                        <td class="small">
+                                            {{ tm.assigner.username if tm.assigner else 'Система / Удален' }}
+                                        </td>
+                                        <td class="small text-muted text-nowrap">
+                                            {{ tm.assigned_at.strftime('%d.%m.%Y %H:%M') }} UTC
+                                        </td>
+                                        <td class="text-end">
+                                            <form method="post"
+                                                  action="{{ url_for('topics.remove_topic_moderator', topic_id=topic.id, user_id=tm.user_id) }}"
+                                                  onsubmit="return confirm('Снять права модератора с этого пользователя?');">
+                                                <button type="submit" class="btn btn-outline-danger btn-sm">
+                                                    Снять
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="alert alert-light border text-center mb-0">
+                        Для этой темы еще не назначены локальные модераторы.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

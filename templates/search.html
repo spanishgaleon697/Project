@@ -1,0 +1,214 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if q %}Поиск: «{{ q }}»{% else %}Поиск по форуму{% endif %} — Форум{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-0">Поиск по форуму</h1>
+        {% if q %}
+            <small class="text-muted">
+                Запрос: «{{ q }}» &bull; Найдено тем: {{ topics_total }} &bull; Найдено сообщений: {{ posts_total }}
+            </small>
+        {% endif %}
+    </div>
+    <a href="{{ url_for('main.index') }}" class="btn btn-outline-secondary btn-sm">
+        &larr; К списку тем
+    </a>
+</div>
+
+<!-- Форма поиска и выбора области -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" action="{{ url_for('search.search') }}" class="row g-2 align-items-center">
+            <div class="col-md-7">
+                <label for="search-q" class="visually-hidden">Поисковый запрос</label>
+                <input
+                    type="search"
+                    class="form-control"
+                    id="search-q"
+                    name="q"
+                    value="{{ q }}"
+                    placeholder="Введите слово или фразу для поиска по темам и сообщениям..."
+                    required
+                    autofocus
+                >
+            </div>
+            <div class="col-md-3">
+                <label for="search-scope" class="visually-hidden">Где искать</label>
+                <select class="form-select" id="search-scope" name="scope">
+                    <option value="all" {% if scope == 'all' %}selected{% endif %}>Везде (темы и сообщения)</option>
+                    <option value="topics" {% if scope == 'topics' %}selected{% endif %}>Только в заголовках тем</option>
+                    <option value="posts" {% if scope == 'posts' %}selected{% endif %}>Только в сообщениях</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-primary">Найти</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if not q %}
+    <div class="alert alert-light border text-center">
+        Введите поисковый запрос выше, чтобы найти подходящие темы и сообщения.
+    </div>
+{% else %}
+    <!-- Вкладки фильтрации результатов -->
+    <ul class="nav nav-tabs mb-4">
+        <li class="nav-item">
+            <a class="nav-link {% if scope == 'all' %}active{% endif %}"
+               href="{{ url_for('search.search', q=q, scope='all') }}">
+                Все результаты
+                <span class="badge bg-secondary ms-1">{{ topics_total + posts_total }}</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if scope == 'topics' %}active{% endif %}"
+               href="{{ url_for('search.search', q=q, scope='topics') }}">
+                Темы
+                <span class="badge bg-secondary ms-1">{{ topics_total }}</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if scope == 'posts' %}active{% endif %}"
+               href="{{ url_for('search.search', q=q, scope='posts') }}">
+                Сообщения
+                <span class="badge bg-secondary ms-1">{{ posts_total }}</span>
+            </a>
+        </li>
+    </ul>
+
+    {% if topics_total == 0 and posts_total == 0 %}
+        <div class="alert alert-warning">
+            По запросу <strong>«{{ q }}»</strong> ничего не найдено. Попробуйте изменить формулировку.
+        </div>
+    {% endif %}
+
+    <!-- Блок найденных тем -->
+    {% if scope in ('all', 'topics') and topics_total > 0 %}
+        <div class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="h5 mb-0">Темы ({{ topics_total }})</h2>
+                {% if scope == 'all' and topics_total > topics|length %}
+                    <a href="{{ url_for('search.search', q=q, scope='topics') }}" class="btn btn-outline-primary btn-sm">
+                        Показать все темы ({{ topics_total }}) &rarr;
+                    </a>
+                {% endif %}
+            </div>
+
+            <div class="list-group shadow-sm">
+                {% for topic in topics %}
+                    <a href="{{ url_for('topics.topic_detail', topic_id=topic.id) }}" class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between align-items-start gap-2">
+                            <h5 class="mb-1">
+                                {% if topic.locked_at %}
+                                    <span class="badge bg-secondary me-1">Закрыта</span>
+                                {% endif %}
+                                {{ topic.title }}
+                            </h5>
+                            <small class="text-muted text-nowrap">{{ topic.last_post_at.strftime('%d.%m.%Y %H:%M') }}</small>
+                        </div>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-1">
+                            <small class="text-muted">
+                                Автор: {{ topic.author.username if topic.author else 'Удаленный пользователь' }}
+                                {% if topic.author and topic.author.role == 'admin' %}
+                                    <span class="badge bg-danger ms-1">Admin</span>
+                                {% endif %}
+                            </small>
+                            <small class="text-muted">
+                                Создана: {{ topic.created_at.strftime('%d.%m.%Y') }}
+                            </small>
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+    {% elif scope == 'topics' and topics_total == 0 %}
+        <div class="alert alert-light border text-center">
+            Темы по запросу <strong>«{{ q }}»</strong> не найдены.
+        </div>
+    {% endif %}
+
+    <!-- Блок найденных сообщений -->
+    {% if scope in ('all', 'posts') and posts_total > 0 %}
+        <div class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="h5 mb-0">Сообщения ({{ posts_total }})</h2>
+                {% if scope == 'all' and posts_total > posts|length %}
+                    <a href="{{ url_for('search.search', q=q, scope='posts') }}" class="btn btn-outline-primary btn-sm">
+                        Показать все сообщения ({{ posts_total }}) &rarr;
+                    </a>
+                {% endif %}
+            </div>
+
+            <div class="d-flex flex-column gap-3">
+                {% for post in posts %}
+                    {% set target_page = post_pages.get(post.id, 1) %}
+                    <div class="card shadow-sm">
+                        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div>
+                                <span class="text-muted small">В теме:</span>
+                                <a href="{{ url_for('topics.topic_detail', topic_id=post.topic_id) }}" class="fw-semibold text-decoration-none">
+                                    {{ post.topic.title }}
+                                </a>
+                            </div>
+                            <a href="{{ url_for('topics.topic_detail', topic_id=post.topic_id, page=target_page) }}#post-{{ post.id }}"
+                               class="btn btn-outline-primary btn-sm">
+                                Перейти к сообщению &rarr;
+                            </a>
+                        </div>
+                        <div class="card-body">
+                            <div class="text-muted small mb-2">
+                                Автор: <strong>{{ post.author.username if post.author else 'Удаленный пользователь' }}</strong>
+                                {% if post.author and post.author.role == 'admin' %}
+                                    <span class="badge bg-danger ms-1">Admin</span>
+                                {% endif %}
+                                &bull; {{ post.created_at.strftime('%d.%m.%Y %H:%M') }} UTC
+                            </div>
+                            <div class="mb-0" style="white-space: pre-wrap;">{{ post.content[:400] }}{% if post.content|length > 400 %}...{% endif %}</div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    {% elif scope == 'posts' and posts_total == 0 %}
+        <div class="alert alert-light border text-center">
+            Сообщения по запросу <strong>«{{ q }}»</strong> не найдены.
+        </div>
+    {% endif %}
+
+    <!-- Пагинация для вкладок тем или сообщений -->
+    {% if pagination and pagination.pages > 1 %}
+    <nav aria-label="Навигация по страницам результатов поиска">
+        <ul class="pagination justify-content-center">
+            <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                <a class="page-link"
+                   href="{{ url_for('search.search', q=q, scope=scope, page=pagination.prev_num) if pagination.has_prev else '#' }}"
+                   aria-label="Предыдущая">
+                    &laquo; Назад
+                </a>
+            </li>
+
+            {% for p in pagination.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
+                {% if p %}
+                    <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('search.search', q=q, scope=scope, page=p) }}">{{ p }}</a>
+                    </li>
+                {% else %}
+                    <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                {% endif %}
+            {% endfor %}
+
+            <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                <a class="page-link"
+                   href="{{ url_for('search.search', q=q, scope=scope, page=pagination.next_num) if pagination.has_next else '#' }}"
+                   aria-label="Следующая">
+                    Вперед &raquo;
+                </a>
+            </li>
+        </ul>
+    </nav>
+    {% endif %}
+{% endif %}
+{% endblock %}

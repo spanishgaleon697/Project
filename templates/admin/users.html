@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+
+{% block title %}Управление пользователями и ролями — Форум{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-0">Пользователи и роли</h1>
+        <small class="text-muted">
+            Всего найдено: {{ pagination.total }} &bull; Администраторов: {{ admins_count }}
+        </small>
+    </div>
+    <a href="{{ url_for('main.index') }}" class="btn btn-outline-secondary btn-sm">
+        &larr; На главную
+    </a>
+</div>
+
+<!-- Фильтр и поиск -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" action="{{ url_for('admin_users.list_users') }}" class="row g-2 align-items-end">
+            <div class="col-md-6">
+                <label for="q" class="form-label small text-muted mb-1">Поиск по логину или email</label>
+                <input
+                    type="search"
+                    class="form-control form-control-sm"
+                    id="q"
+                    name="q"
+                    value="{{ q }}"
+                    placeholder="Введите логин или email..."
+                >
+            </div>
+            <div class="col-md-3">
+                <label for="role" class="form-label small text-muted mb-1">Роль</label>
+                <select class="form-select form-select-sm" id="role" name="role">
+                    <option value="" {% if not role_filter %}selected{% endif %}>Все роли</option>
+                    <option value="admin" {% if role_filter == 'admin' %}selected{% endif %}>Администраторы</option>
+                    <option value="user" {% if role_filter == 'user' %}selected{% endif %}>Пользователи</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Применить</button>
+                {% if q or role_filter %}
+                    <a href="{{ url_for('admin_users.list_users') }}" class="btn btn-light border btn-sm">Сброс</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Таблица пользователей -->
+<div class="card shadow-sm mb-4">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Логин</th>
+                    <th>Email</th>
+                    <th>Текущая роль</th>
+                    <th>Регистрация</th>
+                    <th class="text-end">Изменить роль</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                    <tr>
+                        <td class="text-muted small">{{ user.id }}</td>
+                        <td class="fw-semibold">
+                            {{ user.username }}
+                            {% if user.id == current_user.id %}
+                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1">Вы</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ user.email }}</td>
+                        <td>
+                            {% if user.role == 'admin' %}
+                                <span class="badge bg-danger">Администратор</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Пользователь</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-muted text-nowrap">
+                            {{ user.created_at.strftime('%d.%m.%Y %H:%M') }} UTC
+                        </td>
+                        <td class="text-end">
+                            {% if user.id == current_user.id %}
+                                <span class="text-muted small">Своя учетная запись</span>
+                            {% else %}
+                                <form method="post"
+                                      action="{{ url_for('admin_users.change_user_role', user_id=user.id) }}"
+                                      class="d-inline-flex align-items-center justify-content-end gap-2">
+                                    <input type="hidden" name="page" value="{{ pagination.page }}">
+                                    <input type="hidden" name="q" value="{{ q }}">
+                                    <input type="hidden" name="role_filter" value="{{ role_filter }}">
+
+                                    <select name="role" class="form-select form-select-sm w-auto" aria-label="Роль пользователя {{ user.username }}">
+                                        <option value="user" {% if user.role == 'user' %}selected{% endif %}>Пользователь</option>
+                                        <option value="admin" {% if user.role == 'admin' %}selected{% endif %}>Администратор</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-outline-primary btn-sm">Сохранить</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">
+                            Пользователи не найдены.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Пагинация -->
+{% if pagination.pages > 1 %}
+<nav aria-label="Навигация по страницам пользователей">
+    <ul class="pagination justify-content-center">
+        <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+            <a class="page-link"
+               href="{{ url_for('admin_users.list_users', page=pagination.prev_num, q=q or None, role=role_filter or None) if pagination.has_prev else '#' }}"
+               aria-label="Предыдущая">
+                &laquo; Назад
+            </a>
+        </li>
+
+        {% for p in pagination.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
+            {% if p %}
+                <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                    <a class="page-link"
+                       href="{{ url_for('admin_users.list_users', page=p, q=q or None, role=role_filter or None) }}">
+                        {{ p }}
+                    </a>
+                </li>
+            {% else %}
+                <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+            {% endif %}
+        {% endfor %}
+
+        <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+            <a class="page-link"
+               href="{{ url_for('admin_users.list_users', page=pagination.next_num, q=q or None, role=role_filter or None) if pagination.has_next else '#' }}"
+               aria-label="Следующая">
+                Вперед &raquo;
+            </a>
+        </li>
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}
