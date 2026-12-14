@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+
+{% block title %}Вход — Форум{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h4 mb-4 text-center">Вход в аккаунт</h1>
+
+                <form method="post" action="{{ url_for('auth.login') }}">
+                    <input type="hidden" name="next" value="{{ next_url }}">
+
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Логин</label>
+                        <input
+                            type="text"
+                            class="form-control"
+                            id="username"
+                            name="username"
+                            value="{{ username }}"
+                            autocomplete="username"
+                            required
+                            autofocus
+                        >
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <label for="password" class="form-label mb-1">Пароль</label>
+                            <a href="{{ url_for('auth.forgot_password') }}" class="small text-decoration-none">
+                                Забыли пароль?
+                            </a>
+                        </div>
+                        <input
+                            type="password"
+                            class="form-control"
+                            id="password"
+                            name="password"
+                            autocomplete="current-password"
+                            required
+                        >
+                    </div>
+
+                    <div class="mb-3 form-check">
+                        <input type="checkbox" class="form-check-input" id="remember" name="remember" checked>
+                        <label class="form-check-label" for="remember">Запомнить меня</label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Войти</button>
+                </form>
+
+                <hr class="my-4">
+                <p class="text-center text-muted small mb-0">
+                    Еще нет аккаунта?
+                    <a href="{{ url_for('auth.register') }}" class="text-decoration-none">Зарегистрироваться</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

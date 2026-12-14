@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Форум{% endblock %}</title>
+
+    <!-- Локальный Bootstrap 5 CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+</head>
+<body class="d-flex flex-column min-vh-100 bg-light">
+
+    <!-- Навигационная панель -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="{{ url_for('main.index') }}">Форум</a>
+
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="navbarContent">
+                <!-- Левое меню и поиск -->
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('main.index') }}">Все темы</a>
+                    </li>
+                    {% if current_user.is_authenticated and 'topics.create_topic' in view_functions %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('topics.create_topic') }}">+ Создать тему</a>
+                    </li>
+                    {% endif %}
+                    {% if 'search.search' in view_functions %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('search.search') }}">Поиск</a>
+                    </li>
+                    {% endif %}
+                    {% if current_user.is_authenticated and current_user.role == 'admin' and 'admin_users.list_users' in view_functions %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('admin_users.list_users') }}">Пользователи</a>
+                    </li>
+                    {% endif %}
+                </ul>
+
+                <!-- Форма поиска по темам и сообщениям -->
+                {% if 'search.search' in view_functions %}
+                <form class="d-flex me-lg-3 mb-2 mb-lg-0" action="{{ url_for('search.search') }}" method="get">
+                    <input class="form-control form-control-sm me-2" type="search" name="q"
+                           placeholder="Поиск по форуму..." value="{{ request.args.get('q', '') }}">
+                    <button class="btn btn-outline-light btn-sm" type="submit">Найти</button>
+                </form>
+                {% endif %}
+
+                <!-- Правое меню (Авторизация / Профиль) -->
+                <ul class="navbar-nav">
+                    {% if current_user.is_authenticated %}
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                                {{ current_user.username }}
+                                {% if current_user.role == 'admin' %}
+                                    <span class="badge bg-danger ms-1">Admin</span>
+                                {% endif %}
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li><a class="dropdown-item" href="{{ url_for('auth.profile') }}">Профиль и настройки</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <form action="{{ url_for('auth.logout') }}" method="post" class="d-inline">
+                                        <button type="submit" class="dropdown-item text-danger">Выйти</button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </li>
+                    {% else %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('auth.login') }}">Вход</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="btn btn-primary btn-sm ms-lg-2 mt-1 mt-lg-0" href="{{ url_for('auth.register') }}">Регистрация</a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Основной контейнер страницы -->
+    <main class="container flex-grow-1">
+        <!-- Блок вывода flash-сообщений (ошибки, успешные действия) -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category if category != 'message' else 'info' }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Сюда подставляется контент дочерних страниц -->
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Подвал -->
+    <footer class="bg-white border-top py-3 mt-5">
+        <div class="container text-center text-muted small">
+            &copy; 2026 Веб-форум. Все права защищены.
+        </div>
+    </footer>
+
+    <!-- Локальный Bootstrap 5 JS (нужен для выпадающих меню, алертов и мобильной кнопки) -->
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+
+{% block title %}Главная — Лента тем{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h3 mb-0">Обсуждения</h1>
+        {% if pagination.total > 0 %}
+            <small class="text-muted">Всего тем: {{ pagination.total }}</small>
+        {% endif %}
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        {% if 'search.search' in view_functions %}
+            <a href="{{ url_for('search.search') }}" class="btn btn-outline-secondary">Поиск</a>
+        {% endif %}
+        {% if current_user.is_authenticated %}
+            <a href="{{ url_for('topics.create_topic') }}" class="btn btn-primary">+ Новая тема</a>
+        {% else %}
+            <a href="{{ url_for('auth.login', next=url_for('topics.create_topic')) }}" class="btn btn-outline-primary">
+                Войдите, чтобы создать тему
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="list-group shadow-sm mb-4">
+    {% for topic in topics %}
+        {% set ns = namespace(mod_names=[]) %}
+        {% for tm in topic.moderators|sort(attribute='assigned_at') %}
+            {% if tm.user %}
+                {% set _ = ns.mod_names.append(tm.user.username) %}
+            {% endif %}
+        {% endfor %}
+
+        <a href="{{ url_for('topics.topic_detail', topic_id=topic.id) if 'topics.topic_detail' in view_functions else '#' }}" class="list-group-item list-group-item-action">
+            <div class="d-flex w-100 justify-content-between align-items-start gap-2">
+                <h5 class="mb-1">
+                    {% if topic.locked_at %}
+                        <span class="badge bg-secondary me-1">Закрыта</span>
+                    {% endif %}
+                    {{ topic.title }}
+                </h5>
+                <small class="text-muted text-nowrap">{{ topic.last_post_at.strftime('%d.%m.%Y %H:%M') }}</small>
+            </div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-1">
+                <small class="text-muted d-flex flex-wrap align-items-center gap-1">
+                    <span>
+                        Автор: {{ topic.author.username if topic.author else 'Удаленный пользователь' }}
+                        {% if topic.author and topic.author.role == 'admin' %}
+                            <span class="badge bg-danger ms-1">Admin</span>
+                        {% endif %}
+                        {% if topic.author and topic.author.username in ns.mod_names %}
+                            <span class="badge bg-warning text-dark ms-1">Модератор</span>
+                        {% endif %}
+                    </span>
+
+                    {% if ns.mod_names %}
+                        <span class="mx-1">&bull;</span>
+                        <span>
+                            Модераторы:
+                            {% for mod_name in ns.mod_names %}
+                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">{{ mod_name }}</span>
+                            {% endfor %}
+                        </span>
+                    {% endif %}
+
+                    {% if current_user.is_authenticated and can_moderate_topic(topic, current_user) and current_user.role != 'admin' and current_user.id != topic.user_id %}
+                        <span class="badge bg-warning text-dark ms-1">Вы модератор</span>
+                    {% endif %}
+                </small>
+                <small class="text-muted">
+                    Создана: {{ topic.created_at.strftime('%d.%m.%Y') }}
+                </small>
+            </div>
+        </a>
+    {% else %}
+        <div class="alert alert-light border text-center mb-0">Пока нет ни одной темы.</div>
+    {% endfor %}
+</div>
+
+{% if pagination.pages > 1 %}
+<nav aria-label="Навигация по страницам тем">
+    <ul class="pagination justify-content-center">
+        <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+            <a class="page-link"
+               href="{{ url_for('main.index', page=pagination.prev_num) if pagination.has_prev else '#' }}"
+               aria-label="Предыдущая">
+                &laquo; Назад
+            </a>
+        </li>
+
+        {% for p in pagination.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
+            {% if p %}
+                <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                    <a class="page-link" href="{{ url_for('main.index', page=p) }}">{{ p }}</a>
+                </li>
+            {% else %}
+                <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+            {% endif %}
+        {% endfor %}
+
+        <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+            <a class="page-link"
+               href="{{ url_for('main.index', page=pagination.next_num) if pagination.has_next else '#' }}"
+               aria-label="Следующая">
+                Вперед &raquo;
+            </a>
+        </li>
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}

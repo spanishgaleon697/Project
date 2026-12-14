@@ -1,0 +1,259 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ topic.title }} — Форум{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{{ url_for('main.index') }}" class="btn btn-outline-secondary btn-sm">
+        &larr; К списку тем
+    </a>
+</div>
+
+<!-- Заголовок темы и панель модератора -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <div>
+                <h1 class="h3 mb-2">
+                    {% if topic.locked_at %}
+                        <span class="badge bg-secondary me-1">Закрыта</span>
+                    {% endif %}
+                    {{ topic.title }}
+                </h1>
+                <div class="text-muted small">
+                    Автор темы: <strong>{{ topic.author.username if topic.author else 'Удаленный пользователь' }}</strong>
+                    &bull; Создана: {{ topic.created_at.strftime('%d.%m.%Y %H:%M') }} UTC
+                    &bull; Сообщений: {{ pagination.total }}
+                </div>
+            </div>
+
+            {% if is_moderator or (current_user.is_authenticated and current_user.role == 'admin') %}
+                <div class="d-flex flex-wrap gap-2">
+                    {% if current_user.is_authenticated and current_user.role == 'admin' %}
+                        <a href="{{ url_for('topics.manage_topic_moderators', topic_id=topic.id) }}"
+                           class="btn btn-outline-dark btn-sm">
+                            Модераторы
+                        </a>
+                    {% endif %}
+
+                    {% if is_moderator %}
+                        <form method="post" action="{{ url_for('topics.toggle_topic_lock', topic_id=topic.id) }}">
+                            <input type="hidden" name="page" value="{{ pagination.page }}">
+                            {% if topic.locked_at %}
+                                <button type="submit" class="btn btn-outline-success btn-sm">Открыть тему</button>
+                            {% else %}
+                                <button type="submit" class="btn btn-outline-warning btn-sm">Закрыть тему</button>
+                            {% endif %}
+                        </form>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Список сообщений темы -->
+<div class="d-flex flex-column gap-3 mb-4">
+    {% for post in posts %}
+        {% set can_manage = current_user.is_authenticated and (post.user_id == current_user.id or is_moderator) %}
+        {% set can_modify = can_manage and (not topic.locked_at or is_moderator) %}
+        {% set is_editing = edit_post and edit_post.id == post.id %}
+        {% set post_number = (pagination.page - 1) * pagination.per_page + loop.index %}
+
+        <div id="post-{{ post.id }}" class="card shadow-sm {% if post.id == first_post_id %}border-primary{% endif %}">
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <span class="fw-semibold">
+                        {{ post.author.username if post.author else 'Удаленный пользователь' }}
+                    </span>
+                    {% if post.author and post.author.role == 'admin' %}
+                        <span class="badge bg-danger">Admin</span>
+                    {% endif %}
+                    {% if post.user_id and post.user_id == topic.user_id %}
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Автор темы</span>
+                    {% endif %}
+                    {% if post.user_id and post.user_id in topic_moderator_ids %}
+                        <span class="badge bg-warning text-dark">Модератор</span>
+                    {% endif %}
+                    {% if post.id == first_post_id %}
+                        <span class="badge bg-light text-dark border">Стартовое сообщение</span>
+                    {% endif %}
+                </div>
+
+                <div class="text-muted small d-flex align-items-center gap-2">
+                    <a href="#post-{{ post.id }}" class="text-muted text-decoration-none">#{{ post_number }}</a>
+                    <span>&bull;</span>
+                    <span>{{ post.created_at.strftime('%d.%m.%Y %H:%M') }} UTC</span>
+                    {% if post.updated_at %}
+                        <span class="fst-italic" title="Изменено {{ post.updated_at.strftime('%d.%m.%Y %H:%M') }} UTC">
+                            (ред. {{ post.updated_at.strftime('%d.%m.%Y %H:%M') }})
+                        </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="card-body">
+                {% if post.reply_to %}
+                    <div class="border-start border-3 border-secondary bg-light rounded-end p-2 mb-3 small">
+                        <div class="text-muted mb-1">
+                            В ответ на сообщение
+                            <a href="#post-{{ post.reply_to.id }}" class="text-decoration-none fw-semibold">
+                                {{ post.reply_to.author.username if post.reply_to.author else 'Удаленный пользователь' }}
+                            </a>:
+                        </div>
+                        <div class="text-body-secondary text-truncate">
+                            {{ post.reply_to.content }}
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if is_editing %}
+                    <form method="post" action="{{ url_for('topics.edit_post', topic_id=topic.id, post_id=post.id) }}">
+                        <input type="hidden" name="page" value="{{ pagination.page }}">
+                        <div class="mb-3">
+                            <label for="edit-content-{{ post.id }}" class="form-label small text-muted">
+                                Редактирование сообщения
+                            </label>
+                            <textarea
+                                class="form-control"
+                                id="edit-content-{{ post.id }}"
+                                name="content"
+                                rows="4"
+                                required
+                                autofocus
+                            >{{ post.content }}</textarea>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="{{ url_for('topics.topic_detail', topic_id=topic.id, page=pagination.page) }}#post-{{ post.id }}"
+                               class="btn btn-light border btn-sm">
+                                Отмена
+                            </a>
+                            <button type="submit" class="btn btn-primary btn-sm">Сохранить изменения</button>
+                        </div>
+                    </form>
+                {% else %}
+                    <div class="card-text" style="white-space: pre-wrap;">{{ post.content }}</div>
+                {% endif %}
+            </div>
+
+            {% if not is_editing and current_user.is_authenticated %}
+                <div class="card-footer bg-white border-top-0 pt-0 d-flex justify-content-end gap-2 flex-wrap">
+                    {% if not topic.locked_at or is_moderator %}
+                        <a href="{{ url_for('topics.topic_detail', topic_id=topic.id, page=pagination.page, reply_to=post.id) }}#reply-form"
+                           class="btn btn-outline-secondary btn-sm">
+                            Ответить
+                        </a>
+                    {% endif %}
+
+                    {% if can_modify %}
+                        <a href="{{ url_for('topics.topic_detail', topic_id=topic.id, page=pagination.page, edit_post=post.id) }}#post-{{ post.id }}"
+                           class="btn btn-outline-primary btn-sm">
+                            Редактировать
+                        </a>
+
+                        <form method="post"
+                              action="{{ url_for('topics.delete_post', topic_id=topic.id, post_id=post.id) }}"
+                              onsubmit="return confirm('Удалить это сообщение?');">
+                            <input type="hidden" name="page" value="{{ pagination.page }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Удалить</button>
+                        </form>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    {% else %}
+        <div class="alert alert-light border text-center mb-0">В этой теме пока нет сообщений.</div>
+    {% endfor %}
+</div>
+
+<!-- Пагинация (аналогично index.html) -->
+{% if pagination.pages > 1 %}
+<nav aria-label="Навигация по страницам сообщений" class="mb-4">
+    <ul class="pagination justify-content-center">
+        <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+            <a class="page-link"
+               href="{{ url_for('topics.topic_detail', topic_id=topic.id, page=pagination.prev_num) if pagination.has_prev else '#' }}"
+               aria-label="Предыдущая">
+                &laquo; Назад
+            </a>
+        </li>
+
+        {% for p in pagination.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
+            {% if p %}
+                <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                    <a class="page-link" href="{{ url_for('topics.topic_detail', topic_id=topic.id, page=p) }}">{{ p }}</a>
+                </li>
+            {% else %}
+                <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+            {% endif %}
+        {% endfor %}
+
+        <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+            <a class="page-link"
+               href="{{ url_for('topics.topic_detail', topic_id=topic.id, page=pagination.next_num) if pagination.has_next else '#' }}"
+               aria-label="Следующая">
+                Вперед &raquo;
+            </a>
+        </li>
+    </ul>
+</nav>
+{% endif %}
+
+<!-- Форма добавления нового сообщения -->
+<div id="reply-form" class="card shadow-sm">
+    <div class="card-body p-4">
+        <h2 class="h5 mb-3">Новое сообщение</h2>
+
+        {% if not current_user.is_authenticated %}
+            <div class="alert alert-info mb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>Чтобы оставить сообщение в теме, необходимо войти в аккаунт.</span>
+                <a href="{{ url_for('auth.login', next=url_for('topics.topic_detail', topic_id=topic.id, page=pagination.page)) }}"
+                   class="btn btn-primary btn-sm">
+                    Войти
+                </a>
+            </div>
+        {% elif topic.locked_at and not is_moderator %}
+            <div class="alert alert-secondary mb-0">
+                Эта тема закрыта. Добавление новых сообщений недоступно.
+            </div>
+        {% else %}
+            {% if reply_to_post %}
+                <div class="alert alert-light border d-flex justify-content-between align-items-start gap-2 mb-3">
+                    <div class="small">
+                        <div class="fw-semibold">
+                            Ответ пользователю {{ reply_to_post.author.username if reply_to_post.author else 'Удаленный пользователь' }}:
+                        </div>
+                        <div class="text-muted text-truncate" style="max-width: 600px;">
+                            {{ reply_to_post.content }}
+                        </div>
+                    </div>
+                    <a href="{{ url_for('topics.topic_detail', topic_id=topic.id, page=pagination.page) }}#reply-form"
+                       class="btn-close" aria-label="Отменить ответ"></a>
+                </div>
+            {% endif %}
+
+            <form method="post" action="{{ url_for('topics.create_post', topic_id=topic.id) }}">
+                {% if reply_to_post %}
+                    <input type="hidden" name="reply_to_id" value="{{ reply_to_post.id }}">
+                {% endif %}
+
+                <div class="mb-3">
+                    <label for="content" class="form-label">Текст сообщения</label>
+                    <textarea
+                        class="form-control"
+                        id="content"
+                        name="content"
+                        rows="4"
+                        placeholder="Введите ваше сообщение..."
+                        required
+                    ></textarea>
+                </div>
+
+                <div class="d-flex justify-content-end">
+                    <button type="submit" class="btn btn-primary">Отправить сообщение</button>
+                </div>
+            </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

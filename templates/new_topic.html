@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+
+{% block title %}Создание новой темы — Форум{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-7">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h1 class="h4 mb-0">Создание новой темы</h1>
+                    <a href="{{ url_for('main.index') }}" class="btn btn-outline-secondary btn-sm">
+                        &larr; К списку тем
+                    </a>
+                </div>
+
+                <form method="post" action="{{ url_for('topics.create_topic') }}">
+                    <div class="mb-3">
+                        <label for="title" class="form-label">Заголовок темы</label>
+                        <input
+                            type="text"
+                            class="form-control"
+                            id="title"
+                            name="title"
+                            value="{{ title }}"
+                            maxlength="255"
+                            placeholder="Введите заголовок обсуждения"
+                            required
+                            autofocus
+                        >
+                        <div class="form-text">Кратко сформулируйте суть вопроса или обсуждения.</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="content" class="form-label">Первое сообщение</label>
+                        <textarea
+                            class="form-control"
+                            id="content"
+                            name="content"
+                            rows="6"
+                            placeholder="Напишите текст первого сообщения в теме..."
+                            required
+                        >{{ content }}</textarea>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{{ url_for('main.index') }}" class="btn btn-light border">Отмена</a>
+                        <button type="submit" class="btn btn-primary">Создать тему</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
